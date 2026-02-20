@@ -31,4 +31,3 @@ Run `node seed.js` in `/backend` to populate initial Student, TPO, and Alumni ro
 2. `npm run dev`
 3. Head to `http://localhost:3000` to interact with the modern Landing Page and dashboards.
 
-*Created by Antigravity*
