@@ -18,6 +18,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 { name: "Overview", path: "/dashboard/student", icon: LayoutDashboard },
                 { name: "Drives Feed", path: "/dashboard/student/drives", icon: Building2 },
                 { name: "Applications", path: "/dashboard/student/applications", icon: FileText },
+                { name: "1-1 Mentorship", path: "/dashboard/student/mentorship", icon: Users },
                 { name: "Job Referrals", path: "/dashboard/student/referrals", icon: Users },
                 { name: "Resume Wizard", path: "/dashboard/student/resume", icon: FileText },
             ];

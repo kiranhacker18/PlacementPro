@@ -143,8 +143,19 @@ const createMentorshipSlot = async (req, res) => {
 // @access  Private
 const getMentorshipSlots = async (req, res) => {
     try {
-        const slots = await MentorshipSlot.find({ status: 'Available', startTime: { $gte: new Date() } }).populate('alumni');
-        res.json(slots);
+        if (req.user.role === 'Alumni') {
+            const alumni = await Alumni.findOne({ user: req.user._id });
+            const slots = await MentorshipSlot.find({ alumni: alumni._id })
+                .populate({ path: 'student', populate: { path: 'user', select: 'name email' } })
+                .sort({ startTime: 1 });
+            return res.json(slots);
+        } else {
+            // Student view
+            const slots = await MentorshipSlot.find({ status: 'Available', startTime: { $gte: new Date() } })
+                .populate({ path: 'alumni', populate: { path: 'user', select: 'name' } })
+                .sort({ startTime: 1 });
+            return res.json(slots);
+        }
     } catch (error) {
         res.status(500);
         throw new Error(error.message);
@@ -156,15 +167,50 @@ const getMentorshipSlots = async (req, res) => {
 // @access  Private/Student
 const bookMentorshipSlot = async (req, res) => {
     try {
-        const student = await Student.findOne({ user: req.user._id });
+        const student = await Student.findOne({ user: req.user._id }).populate('user');
         if (!student) return res.status(403).json({ message: 'Student profile not found' });
 
-        const slot = await MentorshipSlot.findById(req.params.id);
+        const slot = await MentorshipSlot.findById(req.params.id).populate({
+            path: 'alumni',
+            populate: { path: 'user' }
+        });
         if (!slot || slot.status !== 'Available') return res.status(400).json({ message: 'Slot not available' });
 
         slot.student = student._id;
         slot.status = 'Booked';
         await slot.save();
+
+        // Send Email Notification to Alumni
+        try {
+            const nodemailer = require('nodemailer');
+            const transporter = nodemailer.createTransport({
+                service: 'gmail', // You can change this to match whatever SMTP providor
+                auth: {
+                    user: process.env.EMAIL_USER || 'placementprodemo@gmail.com', // Demo purposes
+                    pass: process.env.EMAIL_PASS || 'dummypassword'
+                }
+            });
+
+            const alumniEmail = slot.alumni?.user?.email;
+            if (alumniEmail && process.env.EMAIL_USER) {
+                await transporter.sendMail({
+                    from: '"PlacementPro" <no-reply@placementpro.com>',
+                    to: alumniEmail,
+                    subject: 'New Mentorship Session Booked!',
+                    html: `
+                        <h2>You have a new mentorship session booked!</h2>
+                        <p><strong>Student:</strong> ${student.user.name}</p>
+                        <p><strong>Date & Time:</strong> ${new Date(slot.startTime).toLocaleString()}</p>
+                        <p><strong>Meeting Link:</strong> <a href="${slot.meetingLink}">${slot.meetingLink}</a></p>
+                        <p>Please log in to your dashboard to review this session.</p>
+                    `
+                });
+                console.log('Email notification sent successfully to', alumniEmail);
+            }
+        } catch (emailError) {
+            console.error("Failed to send email notification", emailError);
+            // We don't throw an error here because the actual booking still succeeded
+        }
 
         res.json(slot);
     } catch (error) {
